@@ -102,10 +102,3 @@
     ```
 
 ---
-
-### Why this works:
-* **The Dot:** In `1. Variables`, the `.` is stripped, so it becomes `#1-variables`.
-* **The Ampersand:** In `Variables & Constants`, the `&` is stripped and the double space becomes a single hyphen, making it `#1-variables--constants`.
-* **The Parentheses:** In `Loops (For)`, the `(` and `)` are removed, leaving `#2-control-flow-loops`.
-
-Are you seeing any specific error message in the GitHub preview, or is the page just not scrolling when you click?
