@@ -11,6 +11,22 @@
    * [Key-Value pairs and "Comma ok"](#51-key-value-pairs-and-comma-ok)
 6. [**Range**](#6-range)
    * [Iterating over Collections](#61-iterating-over-collections)
+7. [**Functions & Variadic Functions**](#7-functions--variadic-functions)
+   * [Multiple Returns and Variadic Params](#71-multiple-returns-and-variadic-params)
+8. [**Closures**](#8-closures)
+   * [Stateful Functions and Anonymous Scopes](#81-stateful-functions)
+9. [**Pointers**](#9-pointers)
+   * [By Value vs. By Reference](#91-by-value-vs-by-reference)
+10. [**Structs & Composition**](#10-structs--composition)
+    * [Embedding and Receiver Functions](#101-embedding-and-receivers)
+11. [**Interfaces**](#11-interfaces)
+    * [Implicit Implementation and Polymorphism](#111-implicit-implementation)
+12. [**Enums (Custom Types)**](#12-enums-custom-types)
+    * [Type-safe Constants](#121-type-safe-constants)
+13. [**Generics**](#13-generics)
+    * [Type Constraints and Reusability](#131-type-constraints)
+
+---
 
 ---
 
@@ -100,5 +116,161 @@
         fmt.Printf("Index %d, Char %s\n", i, string(char))
     }
     ```
+
+---
+
+
+
+
+<a name="7-functions--variadic-functions"></a>
+## 7. Functions & Variadic Functions
+**What it is:** The basic building block. Go supports multiple return values and "spread" operators for flexible arguments.
+
+<a name="71-multiple-returns-and-variadic-params"></a>
+### 7.1 Multiple Returns and Variadic Params
+* **Example:**
+    ```go
+    // Variadic: accepts any number of ints
+    func sum(nums ...int) int {
+        total := 0
+        for _, n := range nums { total += n }
+        return total
+    }
+
+    func main() {
+        nums := []int{1, 2, 3}
+        fmt.Println(sum(nums...)) // Unpack slice into variadic params
+    }
+    ```
+* **💡 Interviewer Tricks:**
+    * **The Blank Identifier (`_`):** Always mention using `_` to ignore specific return values to prevent "unused variable" errors.
+    * **Unpacking:** You must use `...` when passing a slice into a variadic function.
+
+---
+
+<a name="8-closures"></a>
+## 8. Closures
+**What it is:** An anonymous function that "closes over" or references variables from outside its own body.
+
+<a name="81-stateful-functions"></a>
+### 8.1 Stateful Functions
+* **Example:**
+    ```go
+    func counter() func() int {
+        count := 0
+        return func() int {
+            count++ // References count from outer scope
+            return count
+        }
+    }
+    ```
+* **💡 Interviewer Tricks:**
+    * **State Persistence:** The variable `count` persists even after the `counter()` function has finished executing. This is how you create "private" state in Go.
+
+---
+
+<a name="9-pointers"></a>
+## 9. Pointers
+**What it is:** Pointers store the memory address of a value instead of the value itself.
+
+
+
+<a name="91-by-value-vs-by-reference"></a>
+### 9.1 By Value vs. By Reference
+* **Example:**
+    ```go
+    func changeNum(num *int) {
+        *num = 5 // Dereferencing: updates value at the address
+    }
+
+    func main() {
+        n := 1
+        changeNum(&n) // Pass the address
+    }
+    ```
+* **💡 Interviewer Tricks:**
+    * **"Everything is Pass-by-Value":** This is a classic Go trick. Even when passing a pointer, you are passing the *value of the memory address*.
+    * **Nil Pointers:** Accessing a pointer that hasn't been initialized causes a `panic`. Always check if a pointer is `nil` before dereferencing.
+
+---
+
+<a name="10-structs--composition"></a>
+## 10. Structs & Composition
+**What it is:** Go’s way of grouping data. It uses **Composition** (embedding) instead of traditional Class Inheritance.
+
+<a name="101-embedding-and-receivers"></a>
+### 10.1 Embedding and Receivers
+* **Example:**
+    ```go
+    type Customer struct { Name string }
+    type Order struct {
+        ID string
+        Customer // Embedding: Order now has access to Name
+    }
+
+    // Pointer Receiver (can modify the struct)
+    func (o *Order) ChangeID(newID string) { o.ID = newID }
+    ```
+* **💡 Interviewer Tricks:**
+    * **Value vs Pointer Receiver:** Use a **Pointer Receiver** (`*`) if you need to mutate the struct or if the struct is large (to avoid copying). Use a **Value Receiver** for read-only small structs.
+
+---
+
+<a name="11-interfaces"></a>
+## 11. Interfaces
+**What it is:** A collection of method signatures. In Go, interfaces are implemented **implicitly**.
+
+<a name="111-implicit-implementation"></a>
+### 11.1 Implicit Implementation
+* **Example:**
+    ```go
+    type Paymenter interface {
+        Pay(amount float32)
+    }
+
+    type Razorpay struct{}
+    func (r Razorpay) Pay(amt float32) { /* implementation */ }
+    ```
+* **💡 Interviewer Tricks:**
+    * **Duck Typing:** "If it walks like a duck and quacks like a duck, it's a duck." You don't need an `implements` keyword; if your struct has the required methods, it satisfies the interface automatically.
+    * **The Empty Interface (`interface{}`):** It can hold any value. In modern Go, we now use `any` as an alias for `interface{}`.
+
+---
+
+<a name="12-enums-custom-types"></a>
+## 12. Enums (Custom Types)
+**What it is:** Go doesn't have a built-in `enum` keyword, so we create custom types based on strings or ints.
+
+<a name="121-type-safe-constants"></a>
+### 12.1 Type-safe Constants
+* **Example:**
+    ```go
+    type OrderStatus string
+    const (
+        Prepared OrderStatus = "prepared"
+        Delivered OrderStatus = "delivered"
+    )
+    ```
+* **💡 Interviewer Tricks:**
+    * **Type Safety:** By creating `type OrderStatus string`, you prevent someone from passing a random string to a function that specifically expects an `OrderStatus`.
+
+---
+
+<a name="13-generics"></a>
+## 13. Generics
+**What it is:** Allows you to write functions and structures that work with multiple types while maintaining type safety.
+
+<a name="131-type-constraints"></a>
+### 13.1 Type Constraints
+* **Example:**
+    ```go
+    // T must be 'comparable' (supports == and !=)
+    func printSlice[T comparable](items []T) {
+        for _, item := range items { fmt.Println(item) }
+    }
+    ```
+* **💡 Interviewer Tricks:**
+    * **`comparable` vs `any`:** `any` allows anything, but `comparable` is required if you need to use the data as a map key or compare it with `==`.
+    * **When to use:** Use Generics to reduce code duplication (like a Stack that works for both `int` and `string`), but avoid them if they make the code unnecessarily complex.
 
 ---
