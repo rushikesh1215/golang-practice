@@ -25,8 +25,16 @@
     * [Type-safe Constants](#121-type-safe-constants)
 13. [**Generics**](#13-generics)
     * [Type Constraints and Reusability](#131-type-constraints)
-
----
+14. [**Goroutines & WaitGroups**](#14-goroutines--waitgroups)
+    * [Synchronizing Parallel Tasks](#141-synchronizing-tasks)
+15. [**Channels**](#15-channels)
+    * [Buffered, Unbuffered, and Directional Channels](#151-channel-types)
+16. [**Select Statement**](#16-select-statement)
+    * [Multi-channel Communication](#161-multiplexing)
+17. [**Mutexes**](#17-mutexes)
+    * [Protecting Shared State](#171-locking-mechanisms)
+18. [**File Handling**](#18-file-handling)
+    * [OS Operations and Buffered I/O](#181-working-with-files)
 
 ---
 
@@ -274,3 +282,151 @@
     * **When to use:** Use Generics to reduce code duplication (like a Stack that works for both `int` and `string`), but avoid them if they make the code unnecessarily complex.
 
 ---
+
+
+<a name="14-goroutines--waitgroups"></a>
+## 14. Goroutines & WaitGroups
+**What it is:** Goroutines are lightweight threads managed by the Go runtime. `sync.WaitGroup` is used to wait for a collection of goroutines to finish executing.
+
+<a name="141-synchronizing-tasks"></a>
+### 14.1 Synchronizing Tasks
+* **Example:**
+    ```go
+    func task(id int, wg *sync.WaitGroup) {
+        defer wg.Done() // Decrements counter by 1
+        fmt.Println("Doing task", id)
+    }
+
+    func main() {
+        var wg sync.WaitGroup
+        for i := 0; i < 10; i++ {
+            wg.Add(1) // Increments counter
+            go task(i, &wg)
+        }
+        wg.Wait() // Blocks until counter is 0
+    }
+    ```
+
+
+* **💡 Interviewer Tricks:**
+    * **Pass by Pointer:** You must pass the WaitGroup to functions as a **pointer** (`*sync.WaitGroup`). If you pass by value, the function gets a copy, the original counter never hits zero, and you get a **deadlock**.
+    * **Add Placement:** Always call `wg.Add(1)` *outside* the goroutine (in the main loop) to ensure the counter is incremented before the main thread has a chance to reach `wg.Wait()`.
+
+---
+
+<a name="15-channels"></a>
+## 15. Channels
+**What it is:** The pipes that connect concurrent goroutines. You provide values to one side and receive them on the other. "Don't communicate by sharing memory; share memory by communicating."
+
+<a name="151-channel-types"></a>
+### 15.1 Channel Types (Buffered & Directional)
+* **Example:**
+    ```go
+    // emailChan is receive-only (<-chan), done is send-only (chan<-)
+    func emailSender(emailChan <-chan string, done chan<- bool) {
+        for email := range emailChan {
+            fmt.Println("Sending to", email)
+        }
+        done <- true
+    }
+    ```
+* **💡 Interviewer Tricks:**
+    * **Deadlocks:** An unbuffered channel `make(chan int)` blocks the sender until a receiver is ready. Sending to an unbuffered channel in the same goroutine causes a deadlock.
+    * **Closing Channels:** Only the **sender** should close a channel. Closing a channel twice or sending to a closed channel causes a **panic**.
+    * **Reading from Closed:** Reading from a closed channel does **not** panic; it returns the type's **zero value** (e.g., `0` or `""`).
+
+---
+
+<a name="16-select-statement"></a>
+## 16. Select Statement
+**What it is:** `select` lets a goroutine wait on multiple communication operations. It is like a `switch` but for channels.
+
+<a name="161-multiplexing"></a>
+### 16.1 Multi-channel Communication
+* **Example:**
+    ```go
+    for {
+        select {
+        case msg1 := <-chan1:
+            fmt.Println("Received", msg1)
+        case msg2 := <-chan2:
+            fmt.Println("Received", msg2)
+        case <-time.After(time.Second):
+            fmt.Println("Timeout!")
+            return
+        }
+    }
+    ```
+* **💡 Interviewer Tricks:**
+    * **Randomness:** If multiple cases are ready at the same time, `select` picks one **randomly**. It does not go in order.
+    * **Non-blocking:** Adding a `default` case makes the `select` non-blocking. If no channels are ready, the `default` runs immediately.
+
+---
+
+<a name="17-mutexes"></a>
+## 17. Mutexes
+**What it is:** A Mutual Exclusion lock. It ensures that only one goroutine can access a piece of data (like a counter) at a time to prevent **Race Conditions**.
+
+<a name="171-locking-mechanisms"></a>
+### 17.1 Protecting Shared State
+* **Example:**
+    ```go
+    type Post struct {
+        views int
+        mu    sync.Mutex
+    }
+
+    func (p *Post) Inc() {
+        p.mu.Lock()
+        defer p.mu.Unlock() // Ensure unlock even if panic occurs
+        p.views++
+    }
+    ```
+
+
+* **💡 Interviewer Tricks:**
+    * **The Race Detector:** Mention that you use `go run -race main.go` to find hidden race conditions in your code.
+    * **Copying Mutexes:** Never copy a struct that contains a Mutex. If you pass a struct with a Mutex by value, you are copying the **lock state**, which leads to bugs. Always use pointers.
+
+---
+
+<a name="18-file-handling"></a>
+## 18. File Handling
+**What it is:** The `os` package provides a platform-independent interface to operating system functionality, including file I/O.
+
+<a name="181-working-with-files"></a>
+### 18.1 OS Operations and Buffered I/O
+* **Example (Streaming/Buffered Copy):**
+    ```go
+    source, _ := os.Open("src.txt")
+    defer source.Close()
+
+    dest, _ := os.Create("dest.txt")
+    defer dest.Close()
+
+    reader := bufio.NewReader(source)
+    writer := bufio.NewWriter(dest)
+
+    // Streaming byte by byte
+    for {
+        b, err := reader.ReadByte()
+        if err == io.EOF { break }
+        writer.WriteByte(b)
+    }
+    writer.Flush() // CRITICAL: Write the remaining buffer to disk
+    ```
+* **💡 Interviewer Tricks:**
+    * **Deferred Close:** Always `defer f.Close()` immediately after checking for errors when opening a file to prevent memory leaks.
+    * **Flush:** When using `bufio.Writer`, if you forget to call `.Flush()`, your data might stay in the memory buffer and never actually get written to the file.
+    * **ReadFile vs Open:** Use `os.ReadFile` for small files (it loads everything into memory). Use `os.Open` with a buffer/stream for large files to avoid crashing your RAM.
+
+---
+
+### 🚀 Concurrency Checklist
+
+| Tool | Best Used For... | Main Danger |
+| :--- | :--- | :--- |
+| **WaitGroup** | Waiting for a batch of jobs to finish | Deadlock (wrong counter) |
+| **Channel** | Passing data between workers | Panic (sending to closed) |
+| **Mutex** | Simple data protection (counters/maps) | Deadlock (forgetting to Unlock) |
+| **Select** | Timeouts and handling many sources | Infinite loops (missing exit) |
